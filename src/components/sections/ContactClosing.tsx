@@ -1,11 +1,11 @@
-import { MessageCircle } from "lucide-react";
 
 import { ScrollReveal } from "@/components/animations/ScrollReveal";
 import { buttonClasses } from "@/components/ui/ButtonLink";
 import { Logo } from "@/components/ui/Logo";
 import { Sparkle } from "@/components/ui/Sparkle";
 import { SplitHeading } from "@/components/ui/SplitHeading";
-import { contactDetails, whatsappHref } from "@/config/site";
+import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
+import { contactDetails, WHATSAPP_GREETING, whatsappHref } from "@/config/site";
 
 /** Closing navy band of /contact: "Good clothes deserve good care." */
 export function ContactClosing() {
@@ -35,12 +35,12 @@ export function ContactClosing() {
         <div data-reveal data-reveal-delay="0.1" className="mt-12 flex flex-wrap items-center justify-center gap-4">
           {whatsapp && (
             <a
-              href={whatsappHref(whatsapp, "Hi Shots Laundry, I have a garment-care enquiry.")}
+              href={whatsappHref(whatsapp, WHATSAPP_GREETING)}
               target="_blank"
               rel="noopener noreferrer"
               className={buttonClasses("primary")}
             >
-              <MessageCircle aria-hidden className="size-4" strokeWidth={1.75} />
+              <WhatsAppIcon />
               WhatsApp us
             </a>
           )}

@@ -1,13 +1,15 @@
 import { FloatingVisual } from "@/components/animations/FloatingVisual";
 import { IntroReveal } from "@/components/animations/IntroReveal";
 import { ElementImage } from "@/components/ui/ProductImage";
+import { QuickContact } from "@/components/ui/QuickContact";
 import { Sparkle } from "@/components/ui/Sparkle";
 import { SplitHeading } from "@/components/ui/SplitHeading";
 
 /**
  * Contact hero: oversized "Let's talk about fresh." on navy, with the branded
- * delivery van floating beside it (leans toward the pointer) and an animated
- * scroll cue down to the enquiry layout.
+ * delivery van floating beside it (leans toward the pointer), an animated
+ * scroll cue down to the enquiry layout and direct contact buttons
+ * (WhatsApp / Call / Email) bottom-right.
  */
 export function ContactHero() {
   return (
@@ -63,18 +65,23 @@ export function ContactHero() {
           </div>
         </div>
 
-        {/* Scroll cue */}
-        <a
-          href="#enquiry"
+        {/* Bottom row: scroll cue (left) · direct contact (right) */}
+        <div
           data-intro="fade"
           data-intro-at="1.1"
-          className="group flex w-fit items-center gap-4 self-end text-[0.62rem] font-semibold uppercase tracking-[0.3em] text-brand-soft-blue transition-colors hover:text-brand-yellow focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-yellow lg:col-span-12 lg:row-start-2"
+          className="flex flex-wrap items-end justify-between gap-x-8 gap-y-6 self-end lg:col-span-12 lg:row-start-2"
         >
-          <span aria-hidden className="relative block h-12 w-px overflow-hidden bg-brand-white/15">
-            <span className="absolute left-0 top-0 block h-1/3 w-px bg-brand-yellow motion-safe:animate-[scroll-cue_2.2s_ease-in-out_infinite]" />
-          </span>
-          Write to us
-        </a>
+          <a
+            href="#enquiry"
+            className="group flex w-fit items-center gap-4 text-[0.62rem] font-semibold uppercase tracking-[0.3em] text-brand-soft-blue transition-colors hover:text-brand-yellow focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-yellow"
+          >
+            <span aria-hidden className="relative block h-12 w-px overflow-hidden bg-brand-white/15">
+              <span className="absolute left-0 top-0 block h-1/3 w-px bg-brand-yellow motion-safe:animate-[scroll-cue_2.2s_ease-in-out_infinite]" />
+            </span>
+            Write to us
+          </a>
+          <QuickContact />
+        </div>
       </IntroReveal>
     </section>
   );

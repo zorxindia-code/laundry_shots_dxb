@@ -12,7 +12,8 @@ import { gsap } from "@/lib/gsap";
  *   `data-reveal="words"`    — masked words slide up (see `SplitHeading`);
  *   `data-reveal-delay="0.1"`— delay in seconds;
  * - `data-parallax="40"`     — drifts by ±N px while the section crosses the
- *   viewport (scrubbed to scroll);
+ *   viewport (scrubbed to scroll); optional `data-parallax-media` limits it to
+ *   a media query, e.g. "(min-width: 1024px)" for side-by-side layouts;
  * - `data-draw="x" | "y"`    — a line that draws in as it scrolls into view.
  *
  * Everything is reverted on unmount (route changes) and skipped entirely when
@@ -51,6 +52,8 @@ export function ScrollReveal({ children, className }: { children: ReactNode; cla
         });
 
         all("[data-parallax]").forEach((el) => {
+          const media = el.dataset.parallaxMedia;
+          if (media && !window.matchMedia(media).matches) return;
           const distance = Number(el.dataset.parallax) || 40;
           gsap.fromTo(
             el,

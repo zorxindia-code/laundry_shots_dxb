@@ -1,9 +1,10 @@
-import { ArrowUpRight, MessageCircle } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { SplitHeading } from "@/components/ui/SplitHeading";
-import { contactDetails, socialLinks, telHref, whatsappHref } from "@/config/site";
+import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
+import { contactDetails, socialLinks, telHref, WHATSAPP_GREETING, whatsappHref } from "@/config/site";
 
 const linkClass =
   "underline-offset-8 transition-colors duration-300 hover:text-brand-yellow hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-yellow";
@@ -20,16 +21,34 @@ function Pending() {
  * appears once a number is set.
  */
 export function ContactDetails() {
-  const { phone, whatsapp, email, address, hours, mapUrl, mapEmbedUrl } = contactDetails;
+  const { phone, mobile, whatsapp, email, address, hours, mapUrl, mapEmbedUrl } = contactDetails;
 
   const rows: { label: string; value: ReactNode }[] = [
     { label: "Phone", value: phone ? <a href={telHref(phone)} className={linkClass}>{phone}</a> : <Pending /> },
     {
       label: "WhatsApp",
       value: whatsapp ? (
-        <a href={whatsappHref(whatsapp)} target="_blank" rel="noopener noreferrer" className={linkClass}>
-          Chat with us
-        </a>
+        <span>
+          <a
+            href={whatsappHref(whatsapp, WHATSAPP_GREETING)}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${mobile ?? "Chat"} on WhatsApp (opens WhatsApp)`}
+            className={linkClass}
+          >
+            {mobile ?? "Chat with us"}
+          </a>
+          {mobile && (
+            <>
+              <span aria-hidden className="mx-3 text-brand-soft-blue/50">
+                ·
+              </span>
+              <a href={telHref(mobile)} aria-label={`Call ${mobile}`} className={`${linkClass} text-sm text-brand-soft-blue`}>
+                Call
+              </a>
+            </>
+          )}
+        </span>
       ) : (
         <Pending />
       ),
@@ -127,14 +146,14 @@ export function WhatsAppCard({ number }: { number: string }) {
   return (
     <a
       data-reveal
-      href={whatsappHref(number, "Hi Shots Laundry, I have a garment-care enquiry.")}
+      href={whatsappHref(number, WHATSAPP_GREETING)}
       target="_blank"
       rel="noopener noreferrer"
       className="group mt-10 flex items-center justify-between gap-6 rounded-full border border-brand-yellow/40 py-3 pl-3 pr-6 transition-colors duration-300 hover:bg-brand-yellow hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-yellow"
     >
       <span className="flex items-center gap-4">
         <span className="flex size-12 items-center justify-center rounded-full bg-brand-yellow text-brand-navy">
-          <MessageCircle aria-hidden className="size-5" strokeWidth={1.75} />
+          <WhatsAppIcon className="size-5" />
         </span>
         <span>
           <span className="block text-[0.62rem] font-semibold uppercase tracking-[0.28em] opacity-70">Prefer to chat?</span>
