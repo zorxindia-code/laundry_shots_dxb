@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 
+import { FloatingContact } from "@/components/layout/FloatingContact";
 import { Navbar } from "@/components/layout/Navbar";
 import { brandColors } from "@/config/brand";
 import { siteConfig } from "@/config/site";
@@ -90,6 +91,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <div id="main-content" tabIndex={-1} className="flex flex-1 flex-col outline-none">
           {children}
         </div>
+        <FloatingContact />
       </body>
     </html>
   );

@@ -138,8 +138,7 @@ Desktop document height 8,286 px. Order: Hero, The Shots Difference, Services (h
 | CTAs | Primary yellow pill "Explore the experience →" → `/experience` (`ButtonLink` primary). Text link "Get in touch" → `/contact` (variant `text-light`, underline on hover) |
 | Image | `shirtOnHanger` PNG cropped to its visible box (1057×1426 visible of 1086×1448). Height `min(40svh,60vw)`, sm `44svh`, lg `min(70svh,50vw)`; drop shadow `0 40px 60px rgb(0 0 0/.35)`; `preload` (it's the LCP image) |
 | Decoration | Two yellow `Sparkle` SVGs at the hanger hook (`size-6`/`lg:size-9` and `size-3`/`lg:size-4`) |
-| Meta row (lg) | Left: 32 px hairline with a yellow dot animating down (`scroll-cue` 2.2 s infinite) + "Scroll"; centre: "Care · Precision · Freshness"; **right: `QuickContact`** (WhatsApp / Call / Email pills, `src/components/ui/QuickContact.tsx`) |
-| Direct contact (<lg) | `QuickContact` under the CTAs (`mt-5`, intro fade at 1.15 s) |
+| Meta row (lg) | "Care · Precision · Freshness" on the left; "Scroll" plus a 32 px hairline with a yellow dot animating down (`scroll-cue` 2.2 s infinite) on the right; `lg:pr-24` keeps it clear of the floating contact buttons |
 | Entrance | `IntroReveal`, 0–1.25 s (see §6.1) |
 | Scroll | Product wrapper `data-parallax="-50"` (drifts down 50→−50 px reversed); copy `data-parallax="30"` |
 
@@ -256,7 +255,7 @@ Desktop document height 2,996 px. Order: Hero, Details plus form, Closing, Foote
   - H1 "Let's talk / about fresh.", line 2 yellow. Size `clamp(3rem,13vw,5rem)`, sm `clamp(4rem,11vw,7rem)`, lg `clamp(5rem,9vw,10.5rem)`: 129.6 px desktop, 50.7 mobile. Line-height 0.88.
   - Paragraph "Have a garment-care enquiry or need help with your laundry? We'd love to hear from you."
 - **Visual:** `vanRearView` PNG, width `min(62vw,18rem)`, lg `min(30vw,30rem)`; drop shadow `0 40px 50px rgb(0 0 0/.4)`; preload. Wrapped in `FloatingVisual` (CSS float plus lean toward the pointer). Two yellow sparkles at the top-left.
-- **Bottom row:** a "Write to us" link → `#enquiry` with an animated hairline on the left, and `QuickContact` (WhatsApp / Call / Email) on the right (wraps below on small screens).
+- **Cue:** a "Write to us" link → `#enquiry` with an animated hairline.
 
 #### 3.3.2 Details and enquiry (split) — `src/app/contact/page.tsx`
 
@@ -414,7 +413,7 @@ Defined in **`src/styles/theme.css`** (`@theme` → Tailwind utilities `bg-brand
 | `src/components/ui/ProductImage.tsx` | Server | `ElementImage` (PNG visible box), `SceneCropImage` | None |
 | `src/components/ui/Logo.tsx` | Server | `Logo` (light PNG / dark mask), `AdaptiveLogo` (cross-fade) | High: light logo is white |
 | `src/components/ui/Sparkle.tsx` | Server | Four-point logo sparkle SVG (`currentColor`, default yellow) | Low |
-| `src/components/ui/QuickContact.tsx` | Server | WhatsApp / Call / Email pill buttons built from `contactDetails` (44 px, outlined, yellow icons, yellow fill on hover) | High: styled for navy surfaces |
+| `src/components/layout/FloatingContact.tsx` | Client (in root layout) | Floating WhatsApp / Call / Email round buttons, bottom-right on every page (48 px, 56 px at lg; navy with yellow icons, yellow fill on hover; label slides out on hover/focus). Hidden and `inert` while the footer is on screen and inside the experience film below 1024 px | High: navy buttons |
 | `src/components/ui/WhatsAppIcon.tsx` | Server | WhatsApp glyph (Simple Icons, CC0), `currentColor` | None |
 | `src/components/ui/SplitHeading.tsx` | Server | Word-masked headings | None |
 | `src/components/ui/Eyebrow.tsx` | Server | Section label | Low (rule colour prop) |
