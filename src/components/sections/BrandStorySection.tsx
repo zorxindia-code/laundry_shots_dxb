@@ -11,9 +11,10 @@ const principles = [
   { title: "Freshness", text: "Returned clean, pressed and ready for what's next." },
 ] as const;
 
-const diptych: { crop: SceneCropName; label: string; caption: string; offset: string; parallax: string }[] = [
-  { crop: "stainedFabric", label: "Before", caption: "As it arrives", offset: "", parallax: "30" },
-  { crop: "freshFabric", label: "After", caption: "As it leaves", offset: "lg:mt-32", parallax: "-30" },
+/** Both crops are 4:5 (see src/config/sceneCrops.ts), so the two cards share one height and baseline. */
+const diptych: { crop: SceneCropName; label: string; caption: string; column: string }[] = [
+  { crop: "stainedFabric", label: "Before", caption: "As it arrives", column: "lg:col-span-5 lg:col-start-2" },
+  { crop: "freshFabric", label: "After", caption: "As it leaves", column: "lg:col-span-5 lg:col-start-7" },
 ];
 
 /**
@@ -54,17 +55,18 @@ export function BrandStorySection() {
           </div>
         </div>
 
-        {/* Before / after */}
-        <div className="mt-20 grid gap-6 sm:grid-cols-2 lg:mt-28 lg:grid-cols-12 lg:gap-8">
+        {/* Before / after: two equal 4:5 cards, top- and caption-aligned; stacked below 640 px */}
+        <div className="mt-20 grid items-start gap-6 sm:grid-cols-2 lg:mt-28 lg:grid-cols-12 lg:gap-8">
           {diptych.map((item, index) => (
             <figure
               key={item.crop}
               data-reveal
               data-reveal-delay={index * 0.12}
-              className={index === 0 ? `lg:col-span-5 lg:col-start-2 ${item.offset}` : `lg:col-span-5 lg:col-start-7 ${item.offset}`}
+              className={item.column}
             >
-              <div className="relative overflow-hidden">
-                <div data-parallax={item.parallax} className="scale-[1.12]">
+              <div className="relative aspect-[4/5] overflow-hidden">
+                {/* Same subtle drift for both, so the pair moves together */}
+                <div data-parallax="30" className="h-full scale-[1.12]">
                   <SceneCropImage
                     name={item.crop}
                     sizes="(min-width: 1024px) 190vw, (min-width: 640px) 260vw, 520vw"
