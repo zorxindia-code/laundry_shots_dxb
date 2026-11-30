@@ -117,6 +117,13 @@ html:not([data-js]) [data-frames-loader] {
   }
 }
 
+/* Reveal handle hint: a small up/down nudge until the visitor starts cleaning. */
+@keyframes nudge {
+  50% {
+    translate: 0 2px;
+  }
+}
+
 /* Gentle float for decorative visuals. */
 @keyframes float {
   50% {
