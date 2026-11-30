@@ -5,7 +5,11 @@
  *   order that adapts to the current scroll target) and kept as a `Blob`.
  *   Encoded frames are small compared with decoded ones.
  * - Decoding: `createImageBitmap` (off the main thread) on demand, into an LRU
- *   cache bounded by a byte budget — never one bitmap per frame.
+ *   cache bounded by a byte budget — never one bitmap per frame. Frames are
+ *   always decoded at their native size: asking the browser to resize during
+ *   decode (`resizeWidth`) runs a slow path that stalls the main thread
+ *   (measured: 83 ms hitches every few frames at 1× pixel ratio). Scaling
+ *   is left to the GPU when the bitmap is drawn.
  * - Nothing here touches React state; callers poll `bitmap()` from rAF and are
  *   notified via `onChange` when something new is available.
  * - Lifetime: shared per sequence via `acquireFrameStore` / `releaseFrameStore`,
@@ -39,8 +43,8 @@ export interface FrameStoreOptions {
    */
   window?: { ahead: number; behind: number } | null;
   coverage?: number;
-  /** Natural size of the frame files: decodes at this size skip resampling. */
-  naturalSize?: { width: number; height: number };
+  /** Natural size of the frame files (decoded bitmaps are this size). */
+  naturalSize: { width: number; height: number };
   onChange?: () => void;
 }
 
@@ -59,7 +63,7 @@ export class FrameStore {
   private readonly stride: number;
   private readonly window: { ahead: number; behind: number } | null;
   private readonly coverage: number;
-  private readonly naturalSize?: { width: number; height: number };
+  private readonly naturalSize: { width: number; height: number };
   private onChange?: () => void;
 
   private readonly blobs: (Blob | undefined)[];
@@ -72,8 +76,6 @@ export class FrameStore {
   private target = 0;
   private direction = 1;
   private displayed = 0; // frame on the eased playback path (decode focus)
-  private decodeSize: { width: number; height: number } | null = null;
-  private generation = 0; // bumps when the decode size changes
   private disposed = false;
   private readonly pauses = new Set<PauseReason>();
 
@@ -169,21 +171,6 @@ export class FrameStore {
     return Math.max(0, Math.min(this.count - 1, Math.round(index)));
   }
 
-  /**
-   * Decoded size (device pixels). Frames are decoded at display size (never
-   * larger than the source) to keep memory proportional to the screen.
-   */
-  setDecodeSize(width: number, height: number) {
-    const size = { width: Math.round(width), height: Math.round(height) };
-    const current = this.decodeSize;
-    if (current && Math.abs(current.width - size.width) < 2 && Math.abs(current.height - size.height) < 2) return;
-    this.decodeSize = size;
-    this.generation++;
-    for (const bitmap of this.bitmaps.values()) bitmap.close();
-    this.bitmaps.clear();
-    this.pump();
-  }
-
   /** Decoded bitmap for `index` if cached (marks it recently used), else null. */
   bitmap(index: number): ImageBitmap | null {
     const bitmap = this.bitmaps.get(index);
@@ -270,7 +257,6 @@ export class FrameStore {
    * target's neighbourhood.
    */
   private nextToDecode(): number {
-    if (!this.decodeSize) return -1;
     const from = this.displayed;
     const gap = (this.target - from) * this.direction;
     const candidates = [0, 1, 2, 3, 4, -1, 5, 6, -2, 8].map((s) => from + s * this.direction);
@@ -311,24 +297,19 @@ export class FrameStore {
 
   private async decodeFrame(index: number) {
     const blob = this.blobs[index];
-    const size = this.decodeSize;
-    if (!blob || !size) return;
-    const generation = this.generation;
+    if (!blob) return;
     this.decoding.add(index);
     try {
-      const native = this.naturalSize && this.naturalSize.width === size.width && this.naturalSize.height === size.height;
       const started = performance.now();
-      const bitmap = native
-        ? await createImageBitmap(blob)
-        : await createImageBitmap(blob, { resizeWidth: size.width, resizeHeight: size.height, resizeQuality: "high" });
+      const bitmap = await createImageBitmap(blob);
       this.stats.decodes++;
       this.stats.decodeMs += performance.now() - started;
-      if (this.disposed || generation !== this.generation) {
+      if (this.disposed) {
         bitmap.close();
         return;
       }
       this.bitmaps.set(index, bitmap);
-      this.evict(size.width * size.height * 4);
+      this.evict(this.naturalSize.width * this.naturalSize.height * 4);
       this.onChange?.();
     } catch {
       // Corrupt or unsupported: leave it undecoded; the previous frame stays on screen.

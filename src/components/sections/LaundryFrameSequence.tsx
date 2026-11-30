@@ -25,9 +25,16 @@ import { cn, formatStep } from "@/lib/utils";
  *   scroll progress p (0 → 1)  ⇒  frame index = p × (count − 1)
  *
  * Scrolling down plays forward, up plays backward; nothing autoplays and the
- * wheel is never intercepted (native scrolling + ScrollTrigger progress). A
- * short rAF ease toward the exact target frame softens wheel steps; it always
- * settles on the frame the scroll position maps to.
+ * wheel is never intercepted (native scrolling). A short rAF ease toward the
+ * exact target frame softens wheel steps; it always settles on the frame the
+ * scroll position maps to.
+ *
+ * Smoothness (measured with a fixed-speed scroll benchmark):
+ * - the render loop reads the scroll position itself, in the same frame as the
+ *   scroll event (no extra frame of latency through ScrollTrigger's ticker);
+ * - the ease is time-based, so it feels the same at 60, 90 and 120 Hz;
+ * - frames decode at native size off the main thread (see FrameStore);
+ * - DOM writes happen only when a value actually changes.
  */
 
 const { count: FRAME_COUNT, width: SOURCE_W, height: SOURCE_H, bands: FRAME_BANDS, scenes: SCENES } = laundryFrames;
@@ -35,8 +42,11 @@ const { count: FRAME_COUNT, width: SOURCE_W, height: SOURCE_H, bands: FRAME_BAND
 /** Page scroll (in svh) across the whole sequence: ~12 px per frame at 900 px. */
 const SCROLL_SVH = 420;
 
-/** Easing toward the target frame per animation frame (1 = none). */
-const FOLLOW = 0.22;
+/**
+ * Easing toward the target frame: time constant in ms (the gap closes by
+ * ~63% every FOLLOW_MS). Frame-rate independent; 0 = no easing.
+ */
+const FOLLOW_MS: number = 55;
 
 /**
  * Loading policy per variant:
@@ -72,11 +82,16 @@ const SLOW_READY_MS = 8000;
 const SLOW_DECODE_MS = 40;
 
 /**
- * Decoded-frame memory: at most 128 MB of RGBA bitmaps and 48 frames
- * (≈15 full-HD frames on desktop; 48 smaller ones on phones).
+ * Decoded-frame memory, scaled to the device (navigator.deviceMemory, GB):
+ * 256 MB on 8 GB+ machines (≈30 full-HD frames), 128 MB by default, 64 MB on
+ * 2 GB devices — and never more than 64 frames.
  */
-const DECODED_BUDGET = 128 * 1024 * 1024;
-const MAX_DECODED = 48;
+const decodedBudget = () => {
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  const mb = memory === undefined ? 128 : memory >= 8 ? 256 : memory <= 2 ? 64 : 128;
+  return mb * 1024 * 1024;
+};
+const MAX_DECODED = 64;
 
 /** Edge bands thinner than this (source rows) are ignored for letterbox fills (source edge artefacts). */
 const MIN_FILL_BAND = 12;
@@ -155,6 +170,7 @@ export function LaundryFrameSequence() {
     let current = 0; // eased position
     let drawn = -1; // frame currently on the canvas
     let raf = 0;
+    let lastTick = 0; // timestamp of the previous render-loop tick (0 = loop idle)
     let ready = false;
     let activeScene = -1;
 
@@ -179,7 +195,7 @@ export function LaundryFrameSequence() {
           count: FRAME_COUNT,
           src: (index) => variantFrameSrc(variant, index),
           required,
-          decodedBudget: DECODED_BUDGET,
+          decodedBudget: decodedBudget(),
           maxBitmaps: MAX_DECODED,
           stride,
           window: policy.window,
@@ -226,10 +242,6 @@ export function LaundryFrameSequence() {
       const x = w > cssW ? Math.min(0, Math.max(cssW - w, centred)) : (cssW - w) / 2;
       rect = { x, y: cssH - h, w, h };
       stage.dataset.rect = [x, rect.y, w, h].map((v) => v.toFixed(2)).join(","); // diagnostics
-      // Decode at the drawn size in device pixels (never above the source).
-      // Decode at the drawn size in device pixels, never above the variant's size.
-      const decodeScale = Math.min(1, (w * dpr) / variant.width);
-      store.setDecodeSize(variant.width * decodeScale, variant.height * decodeScale);
       if (resized) drawn = -1;
       schedule();
     };
@@ -274,13 +286,18 @@ export function LaundryFrameSequence() {
       overlays.forEach((el) => {
         const wantYellow = el.dataset.framesOverlay === "dark";
         const region = regions.find((r) => r.yellow === wantYellow);
-        el.style.clipPath = region
-          ? `inset(${(region.top / cssH) * 100}% 0% ${(1 - region.bottom / cssH) * 100}% 0%)`
+        const clip = region
+          ? `inset(${((region.top / cssH) * 100).toFixed(3)}% 0% ${((1 - region.bottom / cssH) * 100).toFixed(3)}% 0%)`
           : "inset(100% 0% 0% 0%)";
+        if (el.dataset.clip !== clip) {
+          el.dataset.clip = clip;
+          el.style.clipPath = clip;
+        }
       });
       // Navigation tone: the band under the bar (~40 px).
       const navRegion = regions.find((r) => 40 >= r.top && 40 < r.bottom) ?? regions[0];
-      stage.dataset.navTone = navRegion.yellow ? "yellow" : "navy";
+      const tone = navRegion.yellow ? "yellow" : "navy";
+      if (stage.dataset.navTone !== tone) stage.dataset.navTone = tone;
 
       // Scene: the one owning the top of the frame.
       const scene = sceneAt(index);
@@ -297,17 +314,27 @@ export function LaundryFrameSequence() {
       fills.forEach((el, i) => {
         const s = SCENES[i % SCENES.length];
         const progress = (index + 1 - s.start + 1) / (s.end - s.start + 1);
-        el.style.transform = `scaleX(${Math.min(1, Math.max(0, progress))})`;
+        const scale = Math.min(1, Math.max(0, progress)).toFixed(4);
+        if (el.dataset.scale !== scale) {
+          el.dataset.scale = scale;
+          el.style.transform = `scaleX(${scale})`;
+        }
       });
-      if (hint) hint.style.opacity = String(Math.max(0, 1 - index / 6));
+      const hintOpacity = String(Math.max(0, 1 - index / 6));
+      if (hint && hint.style.opacity !== hintOpacity) hint.style.opacity = hintOpacity;
     };
 
     /* ---------------- render loop ---------------- */
 
-    const frame = () => {
+    const frame = (now: number) => {
       raf = 0;
+      syncTarget(); // the freshest scroll position, read in this very frame
       if (!ready) return;
-      current = reduceMotion ? target : current + (target - current) * FOLLOW;
+      // Time-based ease: same feel at any refresh rate; long gaps don't overshoot.
+      const dt = lastTick ? Math.min(100, now - lastTick) : 1000 / 60;
+      lastTick = now;
+      const k = reduceMotion || FOLLOW_MS === 0 ? 1 : 1 - Math.exp(-dt / FOLLOW_MS);
+      current += (target - current) * k;
       if (Math.abs(target - current) < 0.02) current = target;
       const index = snap(Math.round(current));
       store.focusPlayback(index);
@@ -330,6 +357,7 @@ export function LaundryFrameSequence() {
         if (bitmap) draw(show, bitmap);
       }
       if (current !== target || drawn !== index) schedule();
+      else lastTick = 0;
     };
 
     function schedule() {
@@ -376,21 +404,40 @@ export function LaundryFrameSequence() {
 
     /* ---------------- scroll ---------------- */
 
+    // ScrollTrigger only measures the section's scroll range (and re-measures on
+    // resize / layout changes); the render loop maps scrollY → frame itself.
+    let range = { start: 0, end: 0 };
     const trigger = ScrollTrigger.create({
       trigger: root,
       start: "top top",
       end: "bottom bottom",
-      onUpdate: (self) => {
-        target = self.progress * (FRAME_COUNT - 1);
-        store.focus(target, self.direction);
-        schedule();
-      },
+      // Also runs during create(): use the callback's instance, not `trigger`.
       onRefresh: (self) => {
-        target = self.progress * (FRAME_COUNT - 1);
+        range = { start: self.start, end: self.end };
+        syncTarget();
         measure();
       },
     });
-    target = trigger.progress * (FRAME_COUNT - 1);
+    range = { start: trigger.start, end: trigger.end };
+
+    /** Exact frame (float) for the current scroll position. */
+    function readTarget() {
+      const span = range.end - range.start;
+      const progress = span > 0 ? Math.min(1, Math.max(0, (window.scrollY - range.start) / span)) : 0;
+      return progress * (FRAME_COUNT - 1);
+    }
+    function syncTarget() {
+      const next = readTarget();
+      if (next === target) return;
+      const direction = Math.sign(next - target);
+      target = next;
+      store.focus(target, direction);
+    }
+    // Scroll events fire just before animation frames: scheduling here draws in
+    // the same frame as the scroll (no added latency). Passive: never blocks scrolling.
+    const onScroll = () => schedule();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    target = readTarget();
     current = target;
 
     const resize = new ResizeObserver(() => measure());
@@ -409,6 +456,7 @@ export function LaundryFrameSequence() {
       cancelAnimationFrame(raf);
       resize.disconnect();
       trigger.kill();
+      window.removeEventListener("scroll", onScroll);
       // Hidden or unmounted: keep the downloaded frames for the next visit.
       document.removeEventListener("visibilitychange", onVisibility);
       store.resume("hidden");
